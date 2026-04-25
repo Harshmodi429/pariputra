@@ -106,12 +106,24 @@ def send_to_brain(sender, subject, body):
         "message_text": f"Subject: {subject}\n\nBody: {body}"
     }
 
-    response = requests.post(BRAIN_API_URL, json=payload)
+    try:
+        response = requests.post(BRAIN_API_URL, json=payload, timeout=30)
+    except requests.RequestException as exc:
+        return {
+            "clone_draft": "",
+            "confidence_score": 0,
+            "reasoning": f"Brain API request failed: {exc}",
+            "status": "error",
+            "error": str(exc)
+        }
 
     if response.status_code == 200:
         return response.json()
 
     return {
+        "clone_draft": "",
+        "confidence_score": 0,
+        "reasoning": f"Brain API returned HTTP {response.status_code}.",
         "error": response.text,
         "status": "error"
     }
@@ -171,6 +183,8 @@ def listen_for_emails():
                 print("Confidence:", brain_response.get("confidence_score"))
                 print("Reasoning:", brain_response.get("reasoning"))
                 print("Status:", brain_response.get("status"))
+                if brain_response.get("error"):
+                    print("Error:", brain_response.get("error"))
 
                 status = brain_response.get("status")
                 draft = brain_response.get("clone_draft")
